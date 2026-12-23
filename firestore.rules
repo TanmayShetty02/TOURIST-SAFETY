@@ -1,0 +1,133 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function getUserRole() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role;
+    }
+
+    function isRescuerOrAdmin() {
+      return isSignedIn() && getUserRole() in ['rescuer', 'admin'];
+    }
+
+    function isAdmin() {
+      return isSignedIn() && getUserRole() == 'admin';
+    }
+
+    function isTrustedContactOf(touristUid) {
+      let tourist = get(/databases/$(database)/documents/users/$(touristUid)).data;
+      return isSignedIn()
+        && tourist.trustedContactUids != null
+        && request.auth.uid in tourist.trustedContactUids;
+    }
+
+    // User profiles & private medical/location metadata
+    match /users/{uid} {
+      allow read: if isSignedIn() && (
+        request.auth.uid == uid ||
+        isRescuerOrAdmin() ||
+        isTrustedContactOf(uid)
+      );
+      allow create: if isSignedIn() && request.auth.uid == uid;
+      allow update: if isSignedIn() && (
+        (request.auth.uid == uid && request.resource.data.role == resource.data.role) ||
+        isAdmin()
+      );
+      allow delete: if isAdmin();
+    }
+
+    // Cities and tourist places (public read for offline caching, admin write)
+    match /cities/{cityId} {
+      allow read: if true;
+      allow write: if isAdmin();
+
+      match /places/{placeId} {
+        allow read: if true;
+        allow write: if isAdmin();
+      }
+    }
+
+    // Geo-fence zones (readable by all tourists for offline safety checks, admin write)
+    match /zones/{zoneId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // Disaster & weather alerts (public read, admin write)
+    match /weatherAlerts/{alertId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // Treks & live path tracking (tourist, their trusted contacts, rescuers/admins only)
+    match /treks/{trekId} {
+      allow read: if isSignedIn() && (
+        resource.data.userId == request.auth.uid ||
+        isRescuerOrAdmin() ||
+        isTrustedContactOf(resource.data.userId)
+      );
+      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
+      allow update: if isSignedIn() && (
+        resource.data.userId == request.auth.uid ||
+        isRescuerOrAdmin()
+      );
+      allow delete: if isAdmin();
+    }
+
+    // SOS alerts (tourist, trusted contacts, rescuers/admins only)
+    match /sosAlerts/{sosId} {
+      allow read: if isSignedIn() && (
+        resource.data.userId == request.auth.uid ||
+        isRescuerOrAdmin() ||
+        isTrustedContactOf(resource.data.userId)
+      );
+      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
+      allow update: if isSignedIn() && (
+        isRescuerOrAdmin() ||
+        resource.data.userId == request.auth.uid
+      );
+      allow delete: if isAdmin();
+    }
+
+    // Location report pins ("Report my location")
+    match /locationReports/{reportId} {
+      allow read: if isSignedIn() && (
+        resource.data.userId == request.auth.uid ||
+        isRescuerOrAdmin() ||
+        isTrustedContactOf(resource.data.userId)
+      );
+      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
+      allow update: if isRescuerOrAdmin();
+      allow delete: if isAdmin();
+    }
+
+    // Geo-fence events (enter risk zone / exit safe zone)
+    match /zoneEvents/{eventId} {
+      allow read: if isSignedIn() && (
+        resource.data.userId == request.auth.uid ||
+        isRescuerOrAdmin() ||
+        isTrustedContactOf(resource.data.userId)
+      );
+      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
+      allow delete: if isAdmin();
+    }
+
+    // Yatra Buddies groups (readable/updatable by members & rescuers)
+    match /buddies/{groupId} {
+      allow read: if isSignedIn() && (
+        request.auth.uid in resource.data.memberUids ||
+        isRescuerOrAdmin()
+      );
+      allow create: if isSignedIn() && request.auth.uid in request.resource.data.memberUids;
+      allow update: if isSignedIn() && (
+        request.auth.uid in resource.data.memberUids ||
+        request.auth.uid in request.resource.data.memberUids
+      );
+      allow delete: if isAdmin();
+    }
+  }
+}

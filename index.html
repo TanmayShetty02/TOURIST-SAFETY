@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#1B4332" />
+  <meta name="description" content="YatraGuard — Safe on every trail. Mobile-first tourist safety PWA for Mysuru (pilot city) and remote trails across India." />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="YatraGuard" />
+
+  <title>YatraGuard — Safe on every trail</title>
+
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="./icons/logo.svg" />
+  <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+
+  <!-- Leaflet OpenStreetMap CSS (cached by Service Worker after first visit) -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <link rel="stylesheet" href="./css/styles.css" />
+</head>
+<body>
+
+  <!-- ===================== SPLASH SCREEN ===================== -->
+  <div id="splashScreen" class="splash-screen" role="status" aria-label="Loading YatraGuard">
+    <img src="./icons/logo.svg" alt="YatraGuard shield and location pin logo" class="splash-logo" />
+    <h1 class="splash-title">YatraGuard</h1>
+    <p class="splash-tagline">Safe on every trail</p>
+    <span class="splash-pilot">Pilot City: Mysuru (Mysore), Karnataka</span>
+  </div>
+
+  <!-- ===================== AUTH / LOGIN SCREEN ===================== -->
+  <section id="authScreen" class="auth-screen hidden" aria-label="YatraGuard Sign In">
+    <div class="auth-brand">
+      <img src="./icons/logo.svg" alt="YatraGuard logo" />
+      <h1>YatraGuard</h1>
+      <p>Safe on every trail</p>
+    </div>
+
+    <div class="auth-card">
+      <div class="auth-mode-tabs">
+        <button id="authTabLogin" class="auth-mode-tab active" type="button">Sign In</button>
+        <button id="authTabSignup" class="auth-mode-tab" type="button">Create Account</button>
+      </div>
+
+      <div id="authModeNotice" class="badge badge-green mb-2" style="width:100%; justify-content:center; padding:8px;">
+        Checking connection…
+      </div>
+
+      <form id="authForm">
+        <div class="field">
+          <label>Select Role</label>
+          <div class="role-grid">
+            <button type="button" class="role-chip selected" data-role="tourist">
+              <span class="role-ico">🧳</span>
+              <span>Tourist</span>
+            </button>
+            <button type="button" class="role-chip" data-role="rescuer">
+              <span class="role-ico">🚨</span>
+              <span>Rescuer / Host</span>
+            </button>
+            <button type="button" class="role-chip" data-role="admin">
+              <span class="role-ico">🛡️</span>
+              <span>Admin</span>
+            </button>
+          </div>
+        </div>
+
+        <div id="authNameField" class="field hidden">
+          <label for="authName">Full Name</label>
+          <input id="authName" type="text" placeholder="e.g. Karthik Rao" autocomplete="name" />
+        </div>
+
+        <div class="field">
+          <label for="authEmail">Email Address</label>
+          <input id="authEmail" type="email" placeholder="you@example.com" autocomplete="email" />
+        </div>
+
+        <div class="field">
+          <label for="authPassword">Password</label>
+          <input id="authPassword" type="password" placeholder="Minimum 6 characters" autocomplete="current-password" />
+        </div>
+
+        <div id="authPhoneField" class="field hidden">
+          <label for="authPhone">Phone Number (for rescue callback)</label>
+          <input id="authPhone" type="tel" placeholder="+91 98765 43210" autocomplete="tel" />
+        </div>
+
+        <button id="authSubmitBtn" type="submit" class="btn btn-primary btn-block btn-lg">
+          Continue to YatraGuard
+        </button>
+      </form>
+
+      <div class="divider"></div>
+
+      <div class="stack-sm">
+        <button id="quickDemoTouristBtn" type="button" class="btn btn-secondary btn-block">
+          ▶ Quick Start Demo (Mysuru Tourist)
+        </button>
+        <div class="grid-2">
+          <button id="quickDemoRescuerBtn" type="button" class="btn btn-outline btn-sm">
+            🚨 Control Room
+          </button>
+          <button id="quickKioskBtn" type="button" class="btn btn-outline btn-sm">
+            🖥️ Help Kiosk
+          </button>
+        </div>
+      </div>
+
+      <p class="help-text text-center mt-2">
+        Privacy: Only you, your chosen trusted contacts, and authorised YatraGuard rescuers can see your location data.
+      </p>
+    </div>
+  </section>
+
+  <!-- ===================== MAIN APP SHELL ===================== -->
+  <div id="appShell" class="app-shell hidden">
+    <header class="app-header">
+      <div class="header-brand">
+        <img src="./icons/logo.svg" alt="YatraGuard logo" />
+        <div class="header-brand-text">
+          <span class="header-brand-name">YatraGuard</span>
+          <span id="headerCitySub" class="header-brand-sub">Mysuru Pilot • Safe on every trail</span>
+        </div>
+      </div>
+      <div class="header-actions">
+        <span id="connStatusPill" class="status-pill">Online</span>
+        <button id="btnInstallPwa" class="icon-btn hidden" title="Install YatraGuard app" aria-label="Install app">⬇</button>
+        <button id="btnOpenSettings" class="icon-btn" title="Settings & Firebase" aria-label="Settings">⚙</button>
+      </div>
+    </header>
+
+    <div id="topBanners" class="top-banners"></div>
+
+    <main id="appMain" class="app-main" role="main"></main>
+
+    <nav id="bottomNav" class="bottom-nav" aria-label="Primary navigation"></nav>
+  </div>
+
+  <!-- ===================== HELP KIOSK OVERLAY ===================== -->
+  <div id="kioskOverlay" class="kiosk-screen hidden" role="dialog" aria-label="YatraGuard Help Kiosk"></div>
+
+  <!-- ===================== TOAST & MODAL HOST ===================== -->
+  <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+  <div id="modalHost"></div>
+
+  <!-- Leaflet OpenStreetMap JS -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <!-- YatraGuard App Entry -->
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
